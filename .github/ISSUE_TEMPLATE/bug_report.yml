@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a bug or unexpected behavior in VersionGate
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Commands, HTTP requests, or CLI flags needed to reproduce the issue.
+      placeholder: |
+        1. Run `...`
+        2. Send `GET /update-check?...`
+        3. Observe `...`
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: VersionGate version/commit, Go version, OS, Docker/Postgres version.
+      placeholder: |
+        - VersionGate commit/version:
+        - Go version:
+        - OS:
+        - Postgres / Docker:
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Relevant logs or HTTP error responses. Do not paste API tokens or database credentials.
+    validations:
+      required: false

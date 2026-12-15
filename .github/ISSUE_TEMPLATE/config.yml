@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: VersionGate Documentation
+    url: https://manuelzzz.github.io/versiongate/
+    about: Read installation, CLI, and API integration guides.
+  - name: Contributing Guide
+    url: https://github.com/manuelzzz/versiongate/blob/main/CONTRIBUTING.md
+    about: Learn how to build, test, and contribute to VersionGate.
