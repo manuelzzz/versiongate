@@ -39,6 +39,12 @@ tests touch a real connection, and only for failure-path behavior that
 doesn't require a live Postgres instance to be running — see that
 package's test file.
 
+From the repository root, `make check` runs the four CI checks above.
+Use `make build`, `make vet`, `make test` or `make fmt-check` for one step.
+`make db-up` starts Postgres in the foreground. After installing the docs
+dependencies, use `make docs-dev` for a local preview or `make docs-build`
+for the static site.
+
 ### Running the service locally
 
 ```bash
