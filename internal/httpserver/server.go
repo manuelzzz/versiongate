@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/manuelzzz/versiongate/internal/application"
@@ -35,5 +36,5 @@ func New(deps Dependencies) http.Handler {
 	mux.Handle("POST /applications/{applicationID}/releases",
 		requireToken(publishReleaseHandler(deps.Releases, deps.Applications)))
 
-	return mux
+	return logRequests(mux, slog.Default())
 }
