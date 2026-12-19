@@ -3,6 +3,7 @@ package httpserver
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -37,8 +38,14 @@ func logRequests(next http.Handler, logger *slog.Logger) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		// Keep query parameters, headers and request bodies out of the log.
+		// VersionGate registers method-qualified patterns. Unmatched requests
+		// have no pattern, and a slash redirect can contain the actual URL path.
+		// Never fall back to a client-supplied path.
+		method, path, ok := strings.Cut(r.Pattern, " ")
+		if !ok || strings.Contains(method, "/") || !strings.HasPrefix(path, "/") {
+			path = "<unmatched>"
+		}
 		logger.InfoContext(r.Context(), "HTTP request", "method", r.Method,
-			"path", r.URL.Path, "status", status, "duration", time.Since(start))
+			"path", path, "status", status, "duration", time.Since(start))
 	})
 }
