@@ -55,6 +55,23 @@ Token storage security). Save it in your CI/CD system's secret store now.
 `--name` is required; `versiongate bootstrap` without it fails before
 attempting to connect to the database.
 
+## JSON output
+
+For scripts, add `--json` to write one JSON object to standard output.
+Use this command in place of the example above. Each invocation creates a
+new Project and Token.
+
+```bash
+versiongate bootstrap --name "Acme" --json
+```
+
+```json
+{"project_id":"3f2a1c9e-...","project_name":"Acme","api_token":"vg_8f3a9c..."}
+```
+
+The `api_token` field contains the full token. Send it directly to your
+secret store and keep the output out of CI logs.
+
 ## What this token can do
 
 The token is scoped to the Project it was issued for
