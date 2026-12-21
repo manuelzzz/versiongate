@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "VersionGate Example",
+    "slug": "versiongate-react-native-example",
+    "version": "1.0.0",
+    "orientation": "portrait"
+  }
+}

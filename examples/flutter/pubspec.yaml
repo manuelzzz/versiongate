@@ -1,0 +1,15 @@
+name: versiongate_flutter_example
+description: Minimal Flutter example consuming VersionGate's /update-check endpoint.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+
+flutter:
+  uses-material-design: true

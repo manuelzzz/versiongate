@@ -82,3 +82,99 @@ identifier.
 A client version that fails to parse as `MAJOR.MINOR.PATCH` is rejected
 outright (`validation_error`) — it is never coerced or defaulted to any
 outcome.
+
+## Mobile integration examples
+
+Full, runnable example apps for Flutter and React Native (TypeScript) are
+available under
+[`examples/`](https://github.com/manuelzzz/versiongate/tree/main/examples).
+
+### Flutter (Dart)
+
+See the complete project in
+[`examples/flutter/`](https://github.com/manuelzzz/versiongate/tree/main/examples/flutter):
+
+```dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<void> checkForUpdate({
+  required String baseUrl,
+  required String applicationIdentifier,
+  required String version,
+}) async {
+  final uri = Uri.parse(baseUrl).resolve('/update-check').replace(
+    queryParameters: {
+      'application_identifier': applicationIdentifier,
+      'version': version,
+    },
+  );
+
+  final response = await http.get(uri).timeout(const Duration(seconds: 5));
+  if (response.statusCode != 200) {
+    // Handle validation_error (400), not_found (404), or fail-open.
+    return;
+  }
+
+  final data = jsonDecode(response.body) as Map<String, dynamic>;
+  final latestVersion = data['latest_release']?['version'] as String?;
+
+  switch (data['action']) {
+    case 'continue':
+      break; // Proceed normally.
+    case 'optional':
+      // Show a dismissible prompt mentioning latestVersion.
+      break;
+    case 'required':
+      // Show a blocking screen/dialog directing the user to latestVersion.
+      break;
+  }
+}
+```
+
+### React Native (TypeScript)
+
+See the complete Expo + TypeScript project in
+[`examples/react-native/`](https://github.com/manuelzzz/versiongate/tree/main/examples/react-native):
+
+```ts
+type UpdateAction = 'continue' | 'optional' | 'required';
+
+interface UpdateCheckResponse {
+  action: UpdateAction;
+  latest_release?: { version: string; build_number: number };
+}
+
+export async function checkForUpdate(
+  baseUrl: string,
+  applicationIdentifier: string,
+  version: string,
+): Promise<void> {
+  const url = new URL('/update-check', baseUrl);
+  url.searchParams.set('application_identifier', applicationIdentifier);
+  url.searchParams.set('version', version);
+
+  const response = await fetch(url.toString());
+  if (!response.ok) {
+    // Handle validation_error (400), not_found (404), or fail-open.
+    return;
+  }
+
+  const data = (await response.json()) as UpdateCheckResponse;
+  switch (data.action) {
+    case 'continue':
+      break; // Proceed normally.
+    case 'optional':
+      // Show a dismissible Alert mentioning data.latest_release?.version.
+      break;
+    case 'required':
+      // Show a blocking Modal directing the user to data.latest_release?.version.
+      break;
+  }
+}
+```
+
+### Practical client notes
+
+- **Fail-open on network errors:** wrap the call in a short timeout (e.g. 5 seconds) and let the app continue when VersionGate is unreachable so offline users are not locked out.
+- **Localhost in emulators:** use `http://localhost:8888` on the iOS Simulator and `http://10.0.2.2:8888` on the Android Emulator.
