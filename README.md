@@ -43,6 +43,47 @@ See [Installation](https://manuelzzz.github.io/versiongate/installation/)
 and [CLI bootstrap](https://manuelzzz.github.io/versiongate/bootstrap/)
 for the full walkthrough.
 
+## Demo
+
+![VersionGate end-to-end demo](docs/public/demo.gif)
+
+Real terminal session showing `docker compose up -d`, schema migration,
+project bootstrap, publishing `1.1.0` (`optional`), `1.2.0` (`required`),
+and `1.3.0` (`optional`), and querying `/update-check` across all three
+outcomes:
+
+```console
+$ docker compose up -d
+ ✔ Container versiongate-postgres-1  Healthy
+ ✔ Container versiongate-server-1    Started
+
+$ versiongate migrate up
+migrations applied
+
+$ versiongate bootstrap --name "Demo"
+Project created: Demo (4e8a612a-21e3-4363-8837-aabc72c488cb)
+
+API Token (save this now — it will not be shown again):
+vg_GhFhkDPU-g5U_WbUIGGXKJ8vOWBpTYLLnL9TSYkHcqo
+
+# Create Application "acme-ios" and publish 1.1.0 (optional), 1.2.0 (required), 1.3.0 (optional)
+$ curl -s -X POST http://localhost:8888/applications \
+  -H "Authorization: Bearer $VERSIONGATE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"identifier":"acme-ios","display_name":"Acme (iOS)","platform":"ios"}'
+{"id":"6faca975-0b63-46d1-81c2-8faaac612357","project_id":"4e8a612a-21e3-4363-8837-aabc72c488cb","identifier":"acme-ios","display_name":"Acme (iOS)","platform":"ios","active":true,...}
+
+# Check update policies for three client versions:
+$ curl -s "http://localhost:8888/update-check?application_identifier=acme-ios&version=1.3.0"
+{"action":"continue","latest_release":{"version":"1.3.0","build_number":130}}
+
+$ curl -s "http://localhost:8888/update-check?application_identifier=acme-ios&version=1.2.0"
+{"action":"optional","latest_release":{"version":"1.3.0","build_number":130}}
+
+$ curl -s "http://localhost:8888/update-check?application_identifier=acme-ios&version=1.0.0"
+{"action":"required","latest_release":{"version":"1.3.0","build_number":130}}
+```
+
 ## Documentation
 
 Full docs: <https://manuelzzz.github.io/versiongate/> (source under
@@ -59,6 +100,9 @@ Full docs: <https://manuelzzz.github.io/versiongate/> (source under
   — publishing a Release from CI/CD.
 - [Update Check](https://manuelzzz.github.io/versiongate/update-check/)
   — integrating the update-check endpoint in a mobile client.
+- [Mobile Examples](examples/) — runnable [Flutter](examples/flutter/)
+  and [React Native (TypeScript)](examples/react-native/) apps handling
+  `continue`, `optional`, and `required`.
 - [Contribute](https://manuelzzz.github.io/versiongate/contribute/) —
   building, testing, and contributing (see also
   [`CONTRIBUTING.md`](CONTRIBUTING.md), the canonical version).
