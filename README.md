@@ -84,6 +84,29 @@ $ curl -s "http://localhost:8888/update-check?application_identifier=acme-ios&ve
 {"action":"required","latest_release":{"version":"1.3.0","build_number":130}}
 ```
 
+## Try it live
+
+A read-only public sandbox is available at
+<https://versiongate.onrender.com>, pre-seeded with `demo-ios` (`1.1.0`
+`optional`, `1.2.0` `required`, `1.3.0` `optional`). Write endpoints
+remain authenticated and private.
+
+```bash
+# Continue (already on latest)
+curl -s "https://versiongate.onrender.com/update-check?application_identifier=demo-ios&version=1.3.0"
+# {"action":"continue","latest_release":{"version":"1.3.0","build_number":130}}
+
+# Optional update available
+curl -s "https://versiongate.onrender.com/update-check?application_identifier=demo-ios&version=1.2.0"
+# {"action":"optional","latest_release":{"version":"1.3.0","build_number":130}}
+
+# Required update (1.2.0 is mandatory)
+curl -s "https://versiongate.onrender.com/update-check?application_identifier=demo-ios&version=1.0.0"
+# {"action":"required","latest_release":{"version":"1.3.0","build_number":130}}
+```
+
+> Hosted on a free tier (Render + Neon): the first request after idle time may take a few seconds to wake up.
+
 ## Documentation
 
 Full docs: <https://manuelzzz.github.io/versiongate/> (source under

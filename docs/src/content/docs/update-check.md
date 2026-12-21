@@ -178,3 +178,4 @@ export async function checkForUpdate(
 
 - **Fail-open on network errors:** wrap the call in a short timeout (e.g. 5 seconds) and let the app continue when VersionGate is unreachable so offline users are not locked out.
 - **Localhost in emulators:** use `http://localhost:8888` on the iOS Simulator and `http://10.0.2.2:8888` on the Android Emulator.
+- **Public read-only sandbox:** you can also point the Flutter or React Native examples at `https://versiongate.onrender.com` with `application_identifier=demo-ios` to test all three actions (`1.3.0` → `continue`, `1.2.0` → `optional`, `1.0.0` → `required`) without running Docker locally.
