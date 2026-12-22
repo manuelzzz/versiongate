@@ -37,6 +37,8 @@ func New(deps Dependencies) http.Handler {
 		requireToken(publishReleaseHandler(deps.Releases, deps.Applications)))
 	mux.Handle("POST /applications/{applicationID}/releases/{releaseID}/revoke",
 		requireToken(revokeReleaseHandler(deps.Releases, deps.Applications)))
+	mux.Handle("GET /tokens", requireToken(listTokensHandler(deps.Tokens)))
+	mux.Handle("POST /tokens/{id}/revoke", requireToken(revokeTokenHandler(deps.Tokens)))
 
 	return logRequests(mux, slog.Default())
 }

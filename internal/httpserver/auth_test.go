@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/manuelzzz/versiongate/internal/project"
 	"github.com/manuelzzz/versiongate/internal/token"
@@ -32,6 +33,14 @@ func (f *fakeTokenRepository) Create(_ context.Context, projectID project.ID, to
 	return t, nil
 }
 
+func (f *fakeTokenRepository) GetByID(_ context.Context, id token.ID) (token.Token, error) {
+	hash, ok := f.byID[id]
+	if !ok {
+		return token.Token{}, token.ErrNotFound
+	}
+	return f.byHash[hash], nil
+}
+
 func (f *fakeTokenRepository) GetByHash(_ context.Context, tokenHash string) (token.Token, error) {
 	t, ok := f.byHash[tokenHash]
 	if !ok {
@@ -40,12 +49,27 @@ func (f *fakeTokenRepository) GetByHash(_ context.Context, tokenHash string) (to
 	return t, nil
 }
 
+func (f *fakeTokenRepository) ListByProject(_ context.Context, projectID project.ID) ([]token.Token, error) {
+	var tokens []token.Token
+	for _, t := range f.byHash {
+		if t.ProjectID == projectID {
+			tokens = append(tokens, t)
+		}
+	}
+	return tokens, nil
+}
+
 func (f *fakeTokenRepository) Revoke(_ context.Context, id token.ID) (token.Token, error) {
-	hash := f.byID[id]
+	hash, ok := f.byID[id]
+	if !ok {
+		return token.Token{}, token.ErrNotFound
+	}
 	t := f.byHash[hash]
-	now := t.CreatedAt
-	t.RevokedAt = &now
-	f.byHash[hash] = t
+	if t.RevokedAt == nil {
+		now := time.Now()
+		t.RevokedAt = &now
+		f.byHash[hash] = t
+	}
 	return t, nil
 }
 

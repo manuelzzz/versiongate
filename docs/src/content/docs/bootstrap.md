@@ -82,8 +82,43 @@ Use it as a bearer credential on every authenticated request:
 Authorization: Bearer vg_8f3a9c...
 ```
 
-It authorizes creating Applications and publishing Releases under that
-Project — see [Publishing Releases](/versiongate/publishing-releases/).
+It authorizes creating Applications, publishing/revoking Releases, and
+listing/revoking Tokens under that Project — see
+[Publishing Releases](/versiongate/publishing-releases/).
+
+## Listing and revoking Tokens
+
+If a Token is leaked or needs to be retired, you can list a Project's
+Token metadata (never the secret value itself) and revoke a Token by ID
+immediately — either from the CLI or over HTTP.
+
+### Via CLI
+
+```bash
+# List token IDs and statuses for a Project
+versiongate token list --project 3f2a1c9e-...
+
+# Immediately revoke a token by ID (add --json for scriptable output)
+versiongate token revoke 7b1d4e2a-...
+```
+
+### Via HTTP
+
+```bash
+# List tokens in the current Project
+curl -s http://localhost:8888/tokens \
+  -H "Authorization: Bearer $VERSIONGATE_TOKEN"
+
+# Immediately revoke a token in the current Project
+curl -s -X POST "http://localhost:8888/tokens/$TOKEN_ID/revoke" \
+  -H "Authorization: Bearer $VERSIONGATE_TOKEN"
+```
+
+- Revocation takes effect immediately on the next request with no grace
+  period.
+- Revoking one Token never affects other Tokens, even in the same Project.
+- Revoking an already-revoked Token is idempotent and preserves the
+  original `revoked_at` timestamp.
 
 ## Current limitations
 
@@ -92,9 +127,6 @@ Project — see [Publishing Releases](/versiongate/publishing-releases/).
   additional Token for an existing Project (rotation) — if you need a
   second Token today, running `bootstrap` again creates a new Project,
   not a new Token for the same one.
-- There is no CLI or HTTP command to revoke a Token yet, even though the
-  domain layer supports it (`internal/token`). Until that's exposed,
-  treat a leaked token as an incident to resolve at the database level.
 
 ## Other CLI commands
 

@@ -31,6 +31,15 @@ func (r *TokenRepository) Create(ctx context.Context, projectID project.ID, toke
 	return scanToken(r.db.QueryRowContext(ctx, query, projectID, tokenHash), "create token")
 }
 
+func (r *TokenRepository) GetByID(ctx context.Context, id token.ID) (token.Token, error) {
+	const query = `
+		SELECT id, project_id, created_at, revoked_at
+		FROM api_tokens
+		WHERE id = $1`
+
+	return scanToken(r.db.QueryRowContext(ctx, query, id), "get token")
+}
+
 func (r *TokenRepository) GetByHash(ctx context.Context, tokenHash string) (token.Token, error) {
 	const query = `
 		SELECT id, project_id, created_at, revoked_at
@@ -38,6 +47,33 @@ func (r *TokenRepository) GetByHash(ctx context.Context, tokenHash string) (toke
 		WHERE token_hash = $1`
 
 	return scanToken(r.db.QueryRowContext(ctx, query, tokenHash), "get token")
+}
+
+func (r *TokenRepository) ListByProject(ctx context.Context, projectID project.ID) ([]token.Token, error) {
+	const query = `
+		SELECT id, project_id, created_at, revoked_at
+		FROM api_tokens
+		WHERE project_id = $1
+		ORDER BY created_at ASC, id ASC`
+
+	rows, err := r.db.QueryContext(ctx, query, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list tokens: %w", err)
+	}
+	defer rows.Close()
+
+	var tokens []token.Token
+	for rows.Next() {
+		t, err := scanToken(rows, "list tokens")
+		if err != nil {
+			return nil, err
+		}
+		tokens = append(tokens, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: list tokens: %w", err)
+	}
+	return tokens, nil
 }
 
 func (r *TokenRepository) Revoke(ctx context.Context, id token.ID) (token.Token, error) {
@@ -53,7 +89,7 @@ func (r *TokenRepository) Revoke(ctx context.Context, id token.ID) (token.Token,
 	return scanToken(r.db.QueryRowContext(ctx, query, id), "revoke token")
 }
 
-func scanToken(row *sql.Row, op string) (token.Token, error) {
+func scanToken(row rowScanner, op string) (token.Token, error) {
 	var (
 		t         token.Token
 		revokedAt sql.NullTime

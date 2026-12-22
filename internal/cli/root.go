@@ -27,6 +27,7 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newVersionCommand())
 	root.AddCommand(newMigrateCommand())
 	root.AddCommand(newBootstrapCommand(bootstrap))
+	root.AddCommand(newTokenCommand(listTokens, revokeToken))
 
 	return root
 }

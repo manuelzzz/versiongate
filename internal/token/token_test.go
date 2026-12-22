@@ -35,12 +35,30 @@ func (f *fakeRepository) Create(_ context.Context, projectID project.ID, tokenHa
 	return t, nil
 }
 
+func (f *fakeRepository) GetByID(_ context.Context, id ID) (Token, error) {
+	hash, ok := f.byID[id]
+	if !ok {
+		return Token{}, ErrNotFound
+	}
+	return f.byHash[hash], nil
+}
+
 func (f *fakeRepository) GetByHash(_ context.Context, tokenHash string) (Token, error) {
 	t, ok := f.byHash[tokenHash]
 	if !ok {
 		return Token{}, ErrNotFound
 	}
 	return t, nil
+}
+
+func (f *fakeRepository) ListByProject(_ context.Context, projectID project.ID) ([]Token, error) {
+	var tokens []Token
+	for _, t := range f.byHash {
+		if t.ProjectID == projectID {
+			tokens = append(tokens, t)
+		}
+	}
+	return tokens, nil
 }
 
 func (f *fakeRepository) Revoke(_ context.Context, id ID) (Token, error) {
@@ -155,4 +173,66 @@ func TestCrossProjectIsolation(t *testing.T) {
 	if got.ProjectID == projectB {
 		t.Fatal("token issued for project A resolved to project B")
 	}
+}
+
+func TestListByProjectAndRevokeForProject(t *testing.T) {
+	repo := newFakeRepository()
+	projectA := project.ID("project-a")
+	projectB := project.ID("project-b")
+
+	a1, _, err := Issue(context.Background(), repo, projectA)
+	if err != nil {
+		t.Fatalf("setup Issue(a1) failed: %v", err)
+	}
+	a2, _, err := Issue(context.Background(), repo, projectA)
+	if err != nil {
+		t.Fatalf("setup Issue(a2) failed: %v", err)
+	}
+	b1, rawB1, err := Issue(context.Background(), repo, projectB)
+	if err != nil {
+		t.Fatalf("setup Issue(b1) failed: %v", err)
+	}
+
+	listed, err := ListByProject(context.Background(), repo, projectA)
+	if err != nil {
+		t.Fatalf("ListByProject() failed: %v", err)
+	}
+	if len(listed) != 2 {
+		t.Fatalf("ListByProject() len = %d, want 2", len(listed))
+	}
+	for _, tok := range listed {
+		if tok.ProjectID != projectA {
+			t.Fatalf("ListByProject() returned token from %v", tok.ProjectID)
+		}
+	}
+
+	// Cross-project revoke must return ErrNotFound and leave b1 active.
+	if _, err := RevokeForProject(context.Background(), repo, projectA, b1.ID); err != ErrNotFound {
+		t.Fatalf("cross-project RevokeForProject() err = %v, want ErrNotFound", err)
+	}
+	if _, err := Verify(context.Background(), repo, rawB1); err != nil {
+		t.Fatalf("project B token should still verify: %v", err)
+	}
+
+	// Unknown ID returns ErrNotFound.
+	if _, err := RevokeForProject(context.Background(), repo, projectA, ID("missing")); err != ErrNotFound {
+		t.Fatalf("unknown ID RevokeForProject() err = %v, want ErrNotFound", err)
+	}
+
+	// Same-project revoke succeeds and is idempotent.
+	revoked, err := RevokeForProject(context.Background(), repo, projectA, a1.ID)
+	if err != nil {
+		t.Fatalf("RevokeForProject(a1) failed: %v", err)
+	}
+	if !revoked.Revoked() {
+		t.Fatal("Revoked() = false, want true")
+	}
+	revokedAgain, err := RevokeForProject(context.Background(), repo, projectA, a1.ID)
+	if err != nil {
+		t.Fatalf("second RevokeForProject(a1) failed: %v", err)
+	}
+	if !revokedAgain.RevokedAt.Equal(*revoked.RevokedAt) {
+		t.Fatalf("RevokedAt changed: %v -> %v", revoked.RevokedAt, revokedAgain.RevokedAt)
+	}
+	_ = a2
 }

@@ -62,7 +62,9 @@ var ErrInvalid = errors.New("token: invalid or revoked")
 // raw token value never reaches storage.
 type Repository interface {
 	Create(ctx context.Context, projectID project.ID, tokenHash string) (Token, error)
+	GetByID(ctx context.Context, id ID) (Token, error)
 	GetByHash(ctx context.Context, tokenHash string) (Token, error)
+	ListByProject(ctx context.Context, projectID project.ID) ([]Token, error)
 	Revoke(ctx context.Context, id ID) (Token, error)
 }
 
@@ -107,6 +109,28 @@ func Verify(ctx context.Context, repo Repository, raw string) (Token, error) {
 // not change the original revocation time.
 func Revoke(ctx context.Context, repo Repository, id ID) (Token, error) {
 	return repo.Revoke(ctx, id)
+}
+
+// ListByProject returns metadata for all tokens issued for projectID
+// (both active and revoked). Raw secrets and hashes are never part of
+// the returned Token values.
+func ListByProject(ctx context.Context, repo Repository, projectID project.ID) ([]Token, error) {
+	return repo.ListByProject(ctx, projectID)
+}
+
+// RevokeForProject revokes id only if it belongs to projectID,
+// returning ErrNotFound if id does not exist or belongs to a different
+// Project (specs/decisions/authentication.md's Project-isolation
+// invariant).
+func RevokeForProject(ctx context.Context, repo Repository, projectID project.ID, id ID) (Token, error) {
+	t, err := repo.GetByID(ctx, id)
+	if err != nil {
+		return Token{}, err
+	}
+	if t.ProjectID != projectID {
+		return Token{}, ErrNotFound
+	}
+	return Revoke(ctx, repo, id)
 }
 
 func generateRaw() (string, error) {
