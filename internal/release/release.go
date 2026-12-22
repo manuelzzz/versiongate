@@ -42,16 +42,22 @@ func (p Policy) Valid() bool {
 // single, atomic act — there is no mutable "in progress" state
 // (specs/domain/release.md's Release lifecycle). Once created, a
 // Release's Version, BuildNumber, and Policy are immutable: this
-// package exposes no way to change them after Create. Revocation
-// (specs/domain/release.md's Revocation section) is explicitly out of
-// scope for this package — see #28's issue scope.
+// package exposes no way to change them after Create. After
+// publication, a Release can transition to revoked
+// (specs/domain/release.md's Revocation or deactivation).
 type Release struct {
 	ID            ID
 	ApplicationID application.ID
 	Version       version.Version
 	BuildNumber   int
 	Policy        Policy
+	RevokedAt     *time.Time // nil means the release is active.
 	CreatedAt     time.Time
+}
+
+// Revoked reports whether the Release has been revoked.
+func (r Release) Revoked() bool {
+	return r.RevokedAt != nil
 }
 
 // ErrNotFound is returned by GetByVersion when no Release matches the
@@ -82,8 +88,12 @@ type Repository interface {
 
 	// ListByApplication returns applicationID's current non-revoked
 	// Releases, for update policy evaluation
-	// (specs/domain/update-policy.md). Revocation doesn't exist yet (see
-	// #28's issue scope), so today this is simply every Release under
-	// the Application; a caller filters once revocation lands.
+	// (specs/domain/update-policy.md).
 	ListByApplication(ctx context.Context, applicationID application.ID) ([]Release, error)
+
+	// Revoke marks the Release identified by (applicationID, releaseID)
+	// as revoked. Revoking an already-revoked Release is idempotent
+	// and preserves its original RevokedAt timestamp. Returns
+	// ErrNotFound if no Release matches (applicationID, releaseID).
+	Revoke(ctx context.Context, applicationID application.ID, releaseID ID) (Release, error)
 }

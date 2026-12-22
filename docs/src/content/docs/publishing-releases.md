@@ -122,6 +122,37 @@ this endpoint. This resolution step is entirely your pipeline's
 responsibility — VersionGate has no part in it beyond accepting the
 resulting `policy` field.
 
+## Revoking a Release
+
+If a published build is pulled from the store or found to be broken,
+you can revoke it without deleting its audit record:
+
+```bash
+curl -X POST "http://localhost:8888/applications/$APPLICATION_ID/releases/$RELEASE_ID/revoke" \
+  -H "Authorization: Bearer $VERSIONGATE_TOKEN"
+```
+
+```json
+{
+  "id": "c9d0...",
+  "application_id": "b1e2...",
+  "version": "1.4.0",
+  "build_number": 214,
+  "policy": "optional",
+  "revoked_at": "2026-01-02T12:00:00Z",
+  "created_at": "2026-01-01T00:00:00Z"
+}
+```
+
+- Revocation takes effect immediately: the Release is excluded from
+  `/update-check` policy evaluation and from `latest_release`
+  resolution.
+- Revocation is **not** deletion: the record stays in history with its
+  `revoked_at` timestamp, and cannot be implicitly un-revoked by
+  re-publishing the same `(version, build_number)` (`409 conflict`).
+- Revoking an already-revoked Release is idempotent (`200 OK`, preserving
+  the original `revoked_at`).
+
 ## Error responses
 
 Errors use the shared envelope from
@@ -134,6 +165,7 @@ Errors use the shared envelope from
 | Cause | `code` | HTTP status |
 |---|---|---|
 | Missing/invalid/revoked token | `unauthorized` | 401 |
+| Unknown Release or Application outside your Project (revocation) | `not_found` | 404 |
 | Malformed `version`, invalid `build_number`, invalid `policy`, unknown or inactive Application | `validation_error` | 400 |
 | Duplicate `identifier` (Applications) / conflicting metadata for an existing (version, build number) (Releases) | `conflict` | 409 |
 | Unexpected server-side failure | `internal_error` | 500 |

@@ -22,12 +22,13 @@ type publishReleaseRequest struct {
 }
 
 type releaseResponse struct {
-	ID            string    `json:"id"`
-	ApplicationID string    `json:"application_id"`
-	Version       string    `json:"version"`
-	BuildNumber   int       `json:"build_number"`
-	Policy        string    `json:"policy"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID            string     `json:"id"`
+	ApplicationID string     `json:"application_id"`
+	Version       string     `json:"version"`
+	BuildNumber   int        `json:"build_number"`
+	Policy        string     `json:"policy"`
+	RevokedAt     *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 func toReleaseResponse(r release.Release) releaseResponse {
@@ -37,6 +38,7 @@ func toReleaseResponse(r release.Release) releaseResponse {
 		Version:       formatVersion(r.Version),
 		BuildNumber:   r.BuildNumber,
 		Policy:        string(r.Policy),
+		RevokedAt:     r.RevokedAt,
 		CreatedAt:     r.CreatedAt,
 	}
 }
@@ -117,5 +119,30 @@ func writeReleaseError(w http.ResponseWriter, err error) {
 		WriteError(w, CodeConflict, err.Error())
 	default:
 		WriteError(w, CodeInternalError, "internal error")
+	}
+}
+
+func revokeReleaseHandler(releases release.Repository, applications application.Repository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		projectID, ok := ProjectIDFromContext(r.Context())
+		if !ok {
+			WriteError(w, CodeInternalError, "missing project scope")
+			return
+		}
+
+		applicationID := application.ID(r.PathValue("applicationID"))
+		releaseID := release.ID(r.PathValue("releaseID"))
+
+		rel, err := release.Revoke(r.Context(), releases, applications, projectID, applicationID, releaseID)
+		if errors.Is(err, release.ErrNotFound) {
+			WriteError(w, CodeNotFound, "release not found")
+			return
+		}
+		if err != nil {
+			WriteError(w, CodeInternalError, "internal error")
+			return
+		}
+
+		writeJSON(w, http.StatusOK, toReleaseResponse(rel))
 	}
 }

@@ -85,11 +85,25 @@ func (f *fakeReleaseRepository) GetByVersion(_ context.Context, applicationID ap
 func (f *fakeReleaseRepository) ListByApplication(_ context.Context, applicationID application.ID) ([]Release, error) {
 	var releases []Release
 	for _, r := range f.byKey {
-		if r.ApplicationID == applicationID {
+		if r.ApplicationID == applicationID && !r.Revoked() {
 			releases = append(releases, r)
 		}
 	}
 	return releases, nil
+}
+
+func (f *fakeReleaseRepository) Revoke(_ context.Context, applicationID application.ID, releaseID ID) (Release, error) {
+	for key, r := range f.byKey {
+		if r.ApplicationID == applicationID && r.ID == releaseID {
+			if r.RevokedAt == nil {
+				now := time.Now()
+				r.RevokedAt = &now
+				f.byKey[key] = r
+			}
+			return r, nil
+		}
+	}
+	return Release{}, ErrNotFound
 }
 
 // fakeApplicationRepository is a minimal in-memory application.Repository
@@ -274,6 +288,31 @@ func TestPublish_ValidationFailuresHaveNoSideEffects(t *testing.T) {
 		_, _, err := Publish(context.Background(), releases, apps, project.ID("someone-elses-project"), activeApp.ID, v, 1, PolicyOptional)
 		if err != ErrApplicationNotFound {
 			t.Fatalf("err = %v, want ErrApplicationNotFound", err)
+		}
+	})
+
+	t.Run("re-publishing a revoked release returns ErrConflict without un-revoking it", func(t *testing.T) {
+		releases := newFakeReleaseRepository()
+		apps := newFakeApplicationRepository(activeApp)
+
+		rel, _, err := Publish(context.Background(), releases, apps, testProjectID, activeApp.ID, v, 1, PolicyOptional)
+		if err != nil {
+			t.Fatalf("setup Publish() failed: %v", err)
+		}
+		if _, err := Revoke(context.Background(), releases, apps, testProjectID, activeApp.ID, rel.ID); err != nil {
+			t.Fatalf("setup Revoke() failed: %v", err)
+		}
+
+		_, _, err = Publish(context.Background(), releases, apps, testProjectID, activeApp.ID, v, 1, PolicyOptional)
+		if err != ErrConflict {
+			t.Fatalf("err = %v, want ErrConflict", err)
+		}
+		stored, err := releases.GetByVersion(context.Background(), activeApp.ID, v, 1)
+		if err != nil {
+			t.Fatalf("GetByVersion() failed: %v", err)
+		}
+		if !stored.Revoked() {
+			t.Fatal("revoked release was implicitly un-revoked")
 		}
 	})
 }

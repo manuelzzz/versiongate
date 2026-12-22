@@ -95,7 +95,9 @@ func Publish(
 	if err != nil {
 		return Release{}, false, err
 	}
-	if existing.Policy != policy {
+	// A revoked Release must never be implicitly resurrected or treated
+	// as an active idempotent publish (specs/domain/release.md).
+	if existing.Revoked() || existing.Policy != policy {
 		return Release{}, false, ErrConflict
 	}
 	return existing, false, nil

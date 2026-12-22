@@ -31,7 +31,7 @@ func (r *ReleaseRepository) Create(ctx context.Context, applicationID applicatio
 	const query = `
 		INSERT INTO releases (application_id, major, minor, patch, build_number, policy)
 		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, application_id, major, minor, patch, build_number, policy, created_at`
+		RETURNING id, application_id, major, minor, patch, build_number, policy, revoked_at, created_at`
 
 	rel, err := scanRelease(r.db.QueryRowContext(ctx, query,
 		applicationID, v.Major, v.Minor, v.Patch, buildNumber, string(policy)))
@@ -52,7 +52,7 @@ func (r *ReleaseRepository) Create(ctx context.Context, applicationID applicatio
 
 func (r *ReleaseRepository) GetByVersion(ctx context.Context, applicationID application.ID, v version.Version, buildNumber int) (release.Release, error) {
 	const query = `
-		SELECT id, application_id, major, minor, patch, build_number, policy, created_at
+		SELECT id, application_id, major, minor, patch, build_number, policy, revoked_at, created_at
 		FROM releases
 		WHERE application_id = $1 AND major = $2 AND minor = $3 AND patch = $4 AND build_number = $5`
 
@@ -69,9 +69,9 @@ func (r *ReleaseRepository) GetByVersion(ctx context.Context, applicationID appl
 
 func (r *ReleaseRepository) ListByApplication(ctx context.Context, applicationID application.ID) ([]release.Release, error) {
 	const query = `
-		SELECT id, application_id, major, minor, patch, build_number, policy, created_at
+		SELECT id, application_id, major, minor, patch, build_number, policy, revoked_at, created_at
 		FROM releases
-		WHERE application_id = $1`
+		WHERE application_id = $1 AND revoked_at IS NULL`
 
 	rows, err := r.db.QueryContext(ctx, query, applicationID)
 	if err != nil {
@@ -93,20 +93,43 @@ func (r *ReleaseRepository) ListByApplication(ctx context.Context, applicationID
 	return releases, nil
 }
 
+func (r *ReleaseRepository) Revoke(ctx context.Context, applicationID application.ID, releaseID release.ID) (release.Release, error) {
+	// COALESCE preserves the original revocation time if the Release was
+	// already revoked, making repeated calls idempotent.
+	const query = `
+		UPDATE releases
+		SET revoked_at = COALESCE(revoked_at, now())
+		WHERE id = $1 AND application_id = $2
+		RETURNING id, application_id, major, minor, patch, build_number, policy, revoked_at, created_at`
+
+	rel, err := scanRelease(r.db.QueryRowContext(ctx, query, releaseID, applicationID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return release.Release{}, release.ErrNotFound
+	}
+	if err != nil {
+		return release.Release{}, fmt.Errorf("postgres: revoke release: %w", err)
+	}
+	return rel, nil
+}
+
 // scanRelease uses rowScanner (defined in application.go) so it can
 // serve both a single-row QueryRowContext result and a multi-row
 // QueryContext result (see ListByApplication) identically.
 func scanRelease(row rowScanner) (release.Release, error) {
 	var (
-		rel    release.Release
-		v      version.Version
-		policy string
+		rel       release.Release
+		v         version.Version
+		policy    string
+		revokedAt sql.NullTime
 	)
-	err := row.Scan(&rel.ID, &rel.ApplicationID, &v.Major, &v.Minor, &v.Patch, &rel.BuildNumber, &policy, &rel.CreatedAt)
+	err := row.Scan(&rel.ID, &rel.ApplicationID, &v.Major, &v.Minor, &v.Patch, &rel.BuildNumber, &policy, &revokedAt, &rel.CreatedAt)
 	if err != nil {
 		return release.Release{}, err
 	}
 	rel.Version = v
 	rel.Policy = release.Policy(policy)
+	if revokedAt.Valid {
+		rel.RevokedAt = &revokedAt.Time
+	}
 	return rel, nil
 }
