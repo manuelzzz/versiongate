@@ -40,6 +40,7 @@ export default defineConfig({
 					items: [
 						{ label: 'Publishing Releases', slug: 'publishing-releases' },
 						{ label: 'Update Check', slug: 'update-check' },
+						{ label: 'OpenAPI Reference', link: '/api-reference/' },
 					],
 				},
 				{ label: 'Contribute', slug: 'contribute' },

@@ -1,0 +1,548 @@
+openapi: 3.0.3
+info:
+  title: VersionGate API
+  version: 1.0.0
+  description: |
+    Lightweight, self-hosted, API-first service for managing mobile application
+    releases and evaluating update policies.
+
+    VersionGate uses a two-tier access model:
+    - **Public read endpoints** (`GET /health`, `GET /update-check`) require no authentication.
+    - **Project-scoped write/admin endpoints** require a Project-scoped API Token
+      via `Authorization: Bearer <token>`.
+  license:
+    name: MIT
+    url: https://github.com/manuelzzz/versiongate/blob/main/LICENSE
+
+servers:
+  - url: http://localhost:8888
+    description: Local development / Docker Compose
+  - url: https://versiongate.onrender.com
+    description: Public read-only sandbox (use application_identifier=demo-ios on /update-check)
+
+tags:
+  - name: Health
+    description: Service liveness check
+  - name: Update Check
+    description: Unauthenticated mobile client update-policy evaluation
+  - name: Applications
+    description: Manage mobile applications within a Project
+  - name: Releases
+    description: Publish and revoke application releases
+  - name: Tokens
+    description: Inspect and revoke Project-scoped API Tokens
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      description: Returns `200 OK` when the HTTP server is up.
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /update-check:
+    get:
+      tags: [Update Check]
+      summary: Evaluate update policy for a mobile client
+      description: |
+        Unauthenticated, read-only endpoint called by mobile clients to determine
+        whether to continue normally, prompt for an optional update, or require an
+        update before continuing.
+      operationId: checkUpdate
+      parameters:
+        - name: application_identifier
+          in: query
+          required: true
+          description: Public identifier of the Application (e.g. `acme-ios`).
+          schema:
+            type: string
+            example: demo-ios
+        - name: version
+          in: query
+          required: true
+          description: Client's current version in `MAJOR.MINOR.PATCH` format.
+          schema:
+            type: string
+            pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+            example: 1.0.0
+        - name: build_number
+          in: query
+          required: false
+          description: |
+            Client's current build number (non-negative integer). Validated if
+            present, but inert — evaluation depends only on `version`.
+          schema:
+            type: integer
+            minimum: 0
+            example: 100
+      responses:
+        "200":
+          description: Update policy evaluation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateCheckResponse"
+        "400":
+          description: Missing `application_identifier`, malformed `version`, or malformed `build_number`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown Application, or an Application/Project that has been deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /applications:
+    post:
+      tags: [Applications]
+      summary: Create an Application
+      description: |
+        Registers a new mobile Application under the Project associated with the
+        caller's API Token.
+      operationId: createApplication
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationRequest"
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "400":
+          description: Invalid JSON body, missing `identifier`/`display_name`, or invalid `platform`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: An Application with the same `identifier` already exists in this Project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /applications/{id}:
+    get:
+      tags: [Applications]
+      summary: Get an Application by ID
+      description: Retrieves an Application scoped to the caller's Project.
+      operationId: getApplication
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Application UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Application metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Application not found (or belongs to another Project)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /applications/{applicationID}/releases:
+    post:
+      tags: [Releases]
+      summary: Publish a Release
+      description: |
+        Idempotently publishes a Release for an Application. Retrying the exact
+        same `(version, build_number, policy)` returns `200 OK` without creating
+        a duplicate. Re-publishing the same `(version, build_number)` with a
+        different `policy` or after revocation returns `409 conflict`.
+      operationId: publishRelease
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: applicationID
+          in: path
+          required: true
+          description: Owning Application UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishReleaseRequest"
+      responses:
+        "201":
+          description: Release created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Release"
+        "200":
+          description: Idempotent retry — identical Release already existed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Release"
+        "400":
+          description: Malformed `version`, invalid `build_number`/`policy`, or unknown/inactive Application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Release already exists with different metadata or has been revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /applications/{applicationID}/releases/{releaseID}/revoke:
+    post:
+      tags: [Releases]
+      summary: Revoke a Release
+      description: |
+        Immediately excludes a Release from `/update-check` evaluation and
+        `latest_release` resolution without deleting its historical record.
+        Idempotent on repeated calls.
+      operationId: revokeRelease
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: applicationID
+          in: path
+          required: true
+          description: Owning Application UUID
+          schema:
+            type: string
+            format: uuid
+        - name: releaseID
+          in: path
+          required: true
+          description: Release UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Release revoked (or already revoked)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Release"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Release or Application not found (or belongs to another Project)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /tokens:
+    get:
+      tags: [Tokens]
+      summary: List Project API Tokens
+      description: |
+        Lists metadata (`id`, `project_id`, `created_at`, `revoked_at`) for all
+        API Tokens belonging to the caller's Project. Raw token secrets and hashes
+        are never returned.
+      operationId: listTokens
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of Token metadata records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListTokensResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /tokens/{id}/revoke:
+    post:
+      tags: [Tokens]
+      summary: Revoke an API Token
+      description: |
+        Immediately invalidates an API Token within the caller's Project.
+        Idempotent on repeated calls; never affects sibling tokens.
+      operationId: revokeToken
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: API Token UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Token revoked (or already revoked)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Token not found (or belongs to another Project)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Project-scoped API Token (`vg_...`) issued via `versiongate bootstrap`.
+
+  responses:
+    Unauthorized:
+      description: Missing, malformed, invalid, or revoked API Token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    InternalError:
+      description: Unexpected server-side failure
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    UpdateAction:
+      type: string
+      enum: [continue, optional, required]
+
+    LatestRelease:
+      type: object
+      required: [version, build_number]
+      properties:
+        version:
+          type: string
+          example: 1.3.0
+        build_number:
+          type: integer
+          minimum: 0
+          example: 130
+
+    UpdateCheckResponse:
+      type: object
+      required: [action]
+      properties:
+        action:
+          $ref: "#/components/schemas/UpdateAction"
+        latest_release:
+          $ref: "#/components/schemas/LatestRelease"
+
+    Platform:
+      type: string
+      enum: [ios, android]
+
+    CreateApplicationRequest:
+      type: object
+      required: [identifier, display_name, platform]
+      properties:
+        identifier:
+          type: string
+          example: acme-ios
+        display_name:
+          type: string
+          example: Acme (iOS)
+        platform:
+          $ref: "#/components/schemas/Platform"
+
+    Application:
+      type: object
+      required:
+        - id
+        - project_id
+        - identifier
+        - display_name
+        - platform
+        - active
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        identifier:
+          type: string
+          example: acme-ios
+        display_name:
+          type: string
+          example: Acme (iOS)
+        platform:
+          $ref: "#/components/schemas/Platform"
+        active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ReleasePolicy:
+      type: string
+      enum: [optional, required]
+
+    PublishReleaseRequest:
+      type: object
+      required: [version, build_number, policy]
+      properties:
+        version:
+          type: string
+          example: 1.4.0
+        build_number:
+          type: integer
+          minimum: 0
+          example: 214
+        policy:
+          $ref: "#/components/schemas/ReleasePolicy"
+
+    Release:
+      type: object
+      required:
+        - id
+        - application_id
+        - version
+        - build_number
+        - policy
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          example: 1.4.0
+        build_number:
+          type: integer
+          minimum: 0
+          example: 214
+        policy:
+          $ref: "#/components/schemas/ReleasePolicy"
+        revoked_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    Token:
+      type: object
+      required: [id, project_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+
+    ListTokensResponse:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Token"
+
+    ErrorCode:
+      type: string
+      enum:
+        - validation_error
+        - unauthorized
+        - not_found
+        - conflict
+        - internal_error
+
+    APIError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+          example: version must be MAJOR.MINOR.PATCH
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/APIError"

@@ -123,6 +123,9 @@ Full docs: <https://manuelzzz.github.io/versiongate/> (source under
   — publishing a Release from CI/CD.
 - [Update Check](https://manuelzzz.github.io/versiongate/update-check/)
   — integrating the update-check endpoint in a mobile client.
+- [OpenAPI Reference](https://manuelzzz.github.io/versiongate/api-reference/)
+  — interactive HTTP API reference
+  ([`docs/public/openapi.yaml`](docs/public/openapi.yaml)).
 - [Mobile Examples](examples/) — runnable [Flutter](examples/flutter/)
   and [React Native (TypeScript)](examples/react-native/) apps handling
   `continue`, `optional`, and `required`.
