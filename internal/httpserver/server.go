@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 
@@ -10,11 +11,12 @@ import (
 	"github.com/manuelzzz/versiongate/internal/token"
 )
 
-// Dependencies are the repositories New's routes need. Passed
+// Dependencies are the services New's routes need. Passed
 // explicitly (.rules/architecture.md's Explicit dependencies) rather
 // than constructed internally, so httpserver never decides how they're
 // backed — that's cmd/server's job.
 type Dependencies struct {
+	Ping         func(context.Context) error
 	Tokens       token.Repository
 	Projects     project.Repository
 	Applications application.Repository
@@ -24,6 +26,7 @@ type Dependencies struct {
 func New(deps Dependencies) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /ready", readyHandler(deps.Ping))
 	mux.HandleFunc("POST /internal/_test-echo", testEchoHandler)
 
 	// Unauthenticated by design (specs/decisions/authentication.md):
