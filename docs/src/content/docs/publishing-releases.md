@@ -18,8 +18,9 @@ Content-Type: application/json
 Request and response bodies are JSON, with `snake_case` field names, per
 [`specs/protocols/http.md`](https://github.com/manuelzzz/versiongate/blob/main/specs/protocols/http.md).
 For exact schemas and interactive request testing, see the
-[OpenAPI Reference](/versiongate/api-reference/)
-([`openapi.yaml`](/versiongate/openapi.yaml)).
+[OpenAPI Reference](/versiongate/api-reference/),
+[Swagger UI](/versiongate/swagger/), or raw
+[`openapi.yaml`](/versiongate/openapi.yaml).
 
 ## 1. Create an Application (one-time)
 

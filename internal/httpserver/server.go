@@ -24,6 +24,8 @@ type Dependencies struct {
 func New(deps Dependencies) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /openapi.yaml", openAPIHandler)
+	mux.HandleFunc("GET /swagger", swaggerHandler)
 	mux.HandleFunc("POST /internal/_test-echo", testEchoHandler)
 
 	// Unauthenticated by design (specs/decisions/authentication.md):

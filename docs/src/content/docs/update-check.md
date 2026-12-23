@@ -7,8 +7,9 @@ description: Use the unauthenticated update-check endpoint from a mobile client.
 continue normally, notify the user of an available update, or require an
 update before continuing. It's the read counterpart to
 [Publishing Releases](/versiongate/publishing-releases/). See also the
-interactive [OpenAPI Reference](/versiongate/api-reference/)
-([`openapi.yaml`](/versiongate/openapi.yaml)).
+interactive [OpenAPI Reference](/versiongate/api-reference/),
+[Swagger UI](/versiongate/swagger/), or raw
+[`openapi.yaml`](/versiongate/openapi.yaml).
 
 ## No authentication required
 

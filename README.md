@@ -126,6 +126,10 @@ Full docs: <https://manuelzzz.github.io/versiongate/> (source under
 - [OpenAPI Reference](https://manuelzzz.github.io/versiongate/api-reference/)
   — interactive HTTP API reference
   ([`docs/public/openapi.yaml`](docs/public/openapi.yaml)).
+- [Swagger UI](https://manuelzzz.github.io/versiongate/swagger/) —
+  Swagger UI documentation (also served directly at `GET /swagger` on
+  any running VersionGate instance, e.g.
+  <https://versiongate.onrender.com/swagger>).
 - [Mobile Examples](examples/) — runnable [Flutter](examples/flutter/)
   and [React Native (TypeScript)](examples/react-native/) apps handling
   `continue`, `optional`, and `required`.
