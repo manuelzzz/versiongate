@@ -75,6 +75,13 @@ curl http://localhost:8888/health
 # {"status":"ok"}
 ```
 
+Use `GET /health` for liveness. It stays healthy during a database outage.
+Use `GET /ready` to decide whether to route traffic to this instance.
+Each request pings PostgreSQL with a two-second timeout. Success returns
+HTTP 200 with `{"status":"ok"}`. If the ping fails or times out the server
+returns HTTP 503 with `{"status":"unavailable"}`. The probe checks connectivity
+only, so still verify migration status separately.
+
 ## Next step
 
 The server has no data yet — no Project, Application, or API Token
