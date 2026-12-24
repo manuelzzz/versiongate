@@ -126,6 +126,24 @@ this endpoint. This resolution step is entirely your pipeline's
 responsibility — VersionGate has no part in it beyond accepting the
 resulting `policy` field.
 
+## Listing Applications and Releases
+
+Both endpoints are scoped to the authenticated token's Project and are
+currently unpaginated:
+
+```bash
+# List all Applications in your Project
+curl -s http://localhost:8888/applications \
+  -H "Authorization: Bearer $VERSIONGATE_TOKEN"
+
+# List all Releases for an Application (active and revoked, newest version first)
+curl -s "http://localhost:8888/applications/$APPLICATION_ID/releases" \
+  -H "Authorization: Bearer $VERSIONGATE_TOKEN"
+```
+
+Revoked Releases remain in the response with their `revoked_at`
+timestamp so you can audit the complete history of an Application.
+
 ## Revoking a Release
 
 If a published build is pulled from the store or found to be broken,

@@ -34,9 +34,12 @@ func New(deps Dependencies) http.Handler {
 
 	requireToken := RequireToken(deps.Tokens)
 	mux.Handle("POST /applications", requireToken(createApplicationHandler(deps.Applications)))
+	mux.Handle("GET /applications", requireToken(listApplicationsHandler(deps.Applications)))
 	mux.Handle("GET /applications/{id}", requireToken(getApplicationHandler(deps.Applications)))
 	mux.Handle("POST /applications/{applicationID}/releases",
 		requireToken(publishReleaseHandler(deps.Releases, deps.Applications)))
+	mux.Handle("GET /applications/{applicationID}/releases",
+		requireToken(listReleasesHandler(deps.Releases, deps.Applications)))
 	mux.Handle("POST /applications/{applicationID}/releases/{releaseID}/revoke",
 		requireToken(revokeReleaseHandler(deps.Releases, deps.Applications)))
 	mux.Handle("GET /tokens", requireToken(listTokensHandler(deps.Tokens)))

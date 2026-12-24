@@ -55,6 +55,16 @@ func (f *fakeApplicationRepository) Get(_ context.Context, projectID project.ID,
 	return a, nil
 }
 
+func (f *fakeApplicationRepository) ListByProject(_ context.Context, projectID project.ID) ([]application.Application, error) {
+	var apps []application.Application
+	for _, a := range f.byID {
+		if a.ProjectID == projectID {
+			apps = append(apps, a)
+		}
+	}
+	return apps, nil
+}
+
 func (f *fakeApplicationRepository) GetByIdentifier(_ context.Context, identifier string) (application.Application, error) {
 	var matches []application.Application
 	for _, a := range f.byID {
@@ -264,6 +274,60 @@ func TestGetApplication(t *testing.T) {
 
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+}
+
+func TestListApplications(t *testing.T) {
+	tokens := newFakeTokenRepository()
+	apps := newFakeApplicationRepository()
+	srv := New(Dependencies{Tokens: tokens, Applications: apps})
+
+	t.Run("requires a valid Project token", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/applications", nil)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+	})
+
+	t.Run("returns empty array when Project has no Applications", func(t *testing.T) {
+		req := newAuthedRequest(t, tokens, project.ID("project-empty"), http.MethodGet, "/applications", nil)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		var got listApplicationsResponse
+		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if got.Applications == nil || len(got.Applications) != 0 {
+			t.Fatalf("got = %+v, want non-nil empty slice", got.Applications)
+		}
+	})
+
+	t.Run("returns only Applications belonging to the caller Project", func(t *testing.T) {
+		if _, err := application.Create(context.Background(), apps, project.ID("project-a"), "app-a", "App A", application.PlatformIOS); err != nil {
+			t.Fatalf("setup Create(a) failed: %v", err)
+		}
+		if _, err := application.Create(context.Background(), apps, project.ID("project-b"), "app-b", "App B", application.PlatformAndroid); err != nil {
+			t.Fatalf("setup Create(b) failed: %v", err)
+		}
+
+		req := newAuthedRequest(t, tokens, project.ID("project-a"), http.MethodGet, "/applications", nil)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		var got listApplicationsResponse
+		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if len(got.Applications) != 1 || got.Applications[0].Identifier != "app-a" {
+			t.Fatalf("got = %+v, want only app-a", got.Applications)
 		}
 	})
 }

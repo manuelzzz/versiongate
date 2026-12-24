@@ -105,6 +105,26 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /applications:
+    get:
+      tags: [Applications]
+      summary: List Applications
+      description: |
+        Lists all Applications belonging to the caller's Project. Currently
+        unpaginated.
+      operationId: listApplications
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of Applications in the caller's Project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListApplicationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags: [Applications]
       summary: Create an Application
@@ -179,6 +199,41 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /applications/{applicationID}/releases:
+    get:
+      tags: [Releases]
+      summary: List Releases for an Application
+      description: |
+        Lists all Releases (both active and revoked, with `revoked_at` set on
+        revoked entries) for an Application in the caller's Project, ordered by
+        version descending. Currently unpaginated.
+      operationId: listReleases
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: applicationID
+          in: path
+          required: true
+          description: Owning Application UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Complete Release history for the Application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListReleasesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Application not found (or belongs to another Project)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags: [Releases]
       summary: Publish a Release
@@ -520,6 +575,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Token"
+
+    ListApplicationsResponse:
+      type: object
+      required: [applications]
+      properties:
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Application"
+
+    ListReleasesResponse:
+      type: object
+      required: [releases]
+      properties:
+        releases:
+          type: array
+          items:
+            $ref: "#/components/schemas/Release"
 
     ErrorCode:
       type: string
