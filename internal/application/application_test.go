@@ -55,6 +55,16 @@ func (f *fakeRepository) Get(_ context.Context, projectID project.ID, id ID) (Ap
 	return a, nil
 }
 
+func (f *fakeRepository) ListByProject(_ context.Context, projectID project.ID) ([]Application, error) {
+	var apps []Application
+	for _, a := range f.byID {
+		if a.ProjectID == projectID {
+			apps = append(apps, a)
+		}
+	}
+	return apps, nil
+}
+
 func (f *fakeRepository) GetByIdentifier(_ context.Context, identifier string) (Application, error) {
 	var matches []Application
 	for _, a := range f.byID {

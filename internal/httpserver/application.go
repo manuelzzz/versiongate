@@ -30,6 +30,10 @@ type applicationResponse struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+type listApplicationsResponse struct {
+	Applications []applicationResponse `json:"applications"`
+}
+
 func toApplicationResponse(a application.Application) applicationResponse {
 	return applicationResponse{
 		ID:          string(a.ID),
@@ -83,6 +87,31 @@ func getApplicationHandler(repo application.Repository) http.HandlerFunc {
 		}
 
 		writeJSON(w, http.StatusOK, toApplicationResponse(a))
+	}
+}
+
+// listApplicationsHandler returns all Applications in the caller's
+// Project. Intentionally unpaginated at current expected scale
+// (.rules/architecture.md's avoid-premature-abstraction guidance).
+func listApplicationsHandler(repo application.Repository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		projectID, ok := ProjectIDFromContext(r.Context())
+		if !ok {
+			WriteError(w, CodeInternalError, "missing project scope")
+			return
+		}
+
+		apps, err := application.ListByProject(r.Context(), repo, projectID)
+		if err != nil {
+			WriteError(w, CodeInternalError, "internal error")
+			return
+		}
+
+		resp := listApplicationsResponse{Applications: make([]applicationResponse, 0, len(apps))}
+		for _, a := range apps {
+			resp.Applications = append(resp.Applications, toApplicationResponse(a))
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 

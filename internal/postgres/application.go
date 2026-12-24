@@ -68,6 +68,33 @@ func (r *ApplicationRepository) Get(ctx context.Context, projectID project.ID, i
 	return a, nil
 }
 
+func (r *ApplicationRepository) ListByProject(ctx context.Context, projectID project.ID) ([]application.Application, error) {
+	const query = `
+		SELECT id, project_id, identifier, display_name, platform, active, created_at, updated_at
+		FROM applications
+		WHERE project_id = $1
+		ORDER BY created_at ASC, id ASC`
+
+	rows, err := r.db.QueryContext(ctx, query, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list applications: %w", err)
+	}
+	defer rows.Close()
+
+	var apps []application.Application
+	for rows.Next() {
+		a, err := scanApplication(rows)
+		if err != nil {
+			return nil, fmt.Errorf("postgres: list applications: %w", err)
+		}
+		apps = append(apps, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: list applications: %w", err)
+	}
+	return apps, nil
+}
+
 func (r *ApplicationRepository) Deactivate(ctx context.Context, projectID project.ID, id application.ID) (application.Application, error) {
 	const query = `
 		UPDATE applications
