@@ -81,6 +81,10 @@ The server has no data yet — no Project, Application, or API Token
 exists. Continue to [CLI bootstrap](/versiongate/bootstrap/) to create the
 first Project and its API Token.
 
+For production deployments, front the `server` container with a reverse
+proxy for TLS termination and `/update-check` rate limiting — see
+[Reverse proxy (TLS & rate limiting)](/versiongate/reverse-proxy/).
+
 ## Uninstall
 
 ```bash

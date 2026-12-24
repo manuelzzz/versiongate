@@ -115,6 +115,8 @@ Full docs: <https://manuelzzz.github.io/versiongate/> (source under
 
 - [Installation](https://manuelzzz.github.io/versiongate/installation/)
   — Docker-based install, and how to uninstall.
+- [Reverse proxy (TLS & rate limiting)](https://manuelzzz.github.io/versiongate/reverse-proxy/)
+  — production nginx setup for TLS and `/update-check` rate limiting.
 - [CLI bootstrap](https://manuelzzz.github.io/versiongate/bootstrap/) —
   creating the first Project and API Token with the CLI.
 - [Managing the database schema](https://manuelzzz.github.io/versiongate/migrations/)
