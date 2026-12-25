@@ -85,11 +85,11 @@ Three sub-decisions had to be made, each with real alternatives:
   separate from the Go module at the repository root. The Go build,
   tests, and CI (`.github/workflows/ci.yml`) never invoke Node tooling
   and are unaffected by anything under `docs/`.
-- A second GitHub Actions workflow (`.github/workflows/docs.yml`) builds
-  and deploys the site to GitHub Pages, scoped to pushes to `main` that
-  touch `docs/**`. The repository's GitHub Pages source must be set to
-  "GitHub Actions" (a one-time repository setting) for that workflow's
-  deployment step to take effect.
+- The docs workflow (`.github/workflows/docs.yml`) builds the site on
+  pull requests and pushes to `main` that change `docs/**` or the workflow
+  itself. Pull requests stop after the build. Pushes to `main` and manual
+  runs also deploy to GitHub Pages. Set the repository's Pages source to
+  "GitHub Actions" once to enable deployment.
 - Every documentation page lives under `docs/src/content/docs/`, not
   directly under `docs/`. Cross-references between pages use
   site-relative paths (e.g. `/bootstrap/`); references to files that only
