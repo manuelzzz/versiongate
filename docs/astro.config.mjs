@@ -28,6 +28,7 @@ export default defineConfig({
 			},
 			sidebar: [
 				{ label: 'Installation', slug: 'installation' },
+				{ label: 'Reverse proxy (TLS & rate limiting)', slug: 'reverse-proxy' },
 				{
 					label: 'CLI',
 					items: [
