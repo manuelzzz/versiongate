@@ -7,7 +7,7 @@ info:
     releases and evaluating update policies.
 
     VersionGate uses a two-tier access model:
-    - **Public read endpoints** (`GET /health`, `GET /update-check`) require no authentication.
+    - **Public read endpoints** (`GET /health`, `GET /ready`, `GET /update-check`) require no authentication.
     - **Project-scoped write/admin endpoints** require a Project-scoped API Token
       via `Authorization: Bearer <token>`.
   license:
@@ -46,6 +46,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+
+  /ready:
+    get:
+      tags: [Health]
+      summary: Check database readiness
+      description: Checks PostgreSQL connectivity with a two-second timeout.
+      operationId: getReadiness
+      responses:
+        "200":
+          description: PostgreSQL is reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: PostgreSQL is unavailable or the check timed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: unavailable
 
   /update-check:
     get:

@@ -157,3 +157,11 @@ Relevant requirements, as given:
   evaluation later proves to be a real bottleneck that indexing and
   connection pooling can't address, a caching layer — Redis or otherwise
   — can be introduced then, as its own decision.
+
+## Runtime readiness
+
+The server pings PostgreSQL at startup and on each `GET /ready` request.
+Readiness uses the existing connection pool and a two-second deadline.
+An outage should stop new traffic without triggering a restart loop, so
+`GET /health` remains independent of the database. Probe errors stay out
+of the public response.

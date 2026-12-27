@@ -31,6 +31,7 @@ func main() {
 	defer db.Close()
 
 	deps := httpserver.Dependencies{
+		Ping:         db.PingContext,
 		Tokens:       postgres.NewTokenRepository(db),
 		Projects:     postgres.NewProjectRepository(db),
 		Applications: postgres.NewApplicationRepository(db),
