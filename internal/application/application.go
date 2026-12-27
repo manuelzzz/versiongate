@@ -102,6 +102,7 @@ var ErrIdentifierAmbiguous = errors.New("application: identifier is not unique a
 type Repository interface {
 	Create(ctx context.Context, projectID project.ID, identifier, displayName string, platform Platform) (Application, error)
 	Get(ctx context.Context, projectID project.ID, id ID) (Application, error)
+	ListByProject(ctx context.Context, projectID project.ID) ([]Application, error)
 	Deactivate(ctx context.Context, projectID project.ID, id ID) (Application, error)
 
 	// GetByIdentifier looks up an Application by its public identifier
@@ -127,6 +128,11 @@ func Create(ctx context.Context, repo Repository, projectID project.ID, identifi
 		return Application{}, ErrInvalidPlatform
 	}
 	return repo.Create(ctx, projectID, identifier, displayName, platform)
+}
+
+// ListByProject returns all Applications belonging to projectID.
+func ListByProject(ctx context.Context, repo Repository, projectID project.ID) ([]Application, error) {
+	return repo.ListByProject(ctx, projectID)
 }
 
 // Deactivate stops an Application from serving policy evaluations

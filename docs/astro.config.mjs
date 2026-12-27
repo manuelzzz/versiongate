@@ -28,6 +28,7 @@ export default defineConfig({
 			},
 			sidebar: [
 				{ label: 'Installation', slug: 'installation' },
+				{ label: 'Reverse proxy (TLS & rate limiting)', slug: 'reverse-proxy' },
 				{
 					label: 'CLI',
 					items: [
@@ -40,6 +41,8 @@ export default defineConfig({
 					items: [
 						{ label: 'Publishing Releases', slug: 'publishing-releases' },
 						{ label: 'Update Check', slug: 'update-check' },
+						{ label: 'OpenAPI Reference', link: '/api-reference/' },
+						{ label: 'Swagger UI', link: '/swagger/' },
 					],
 				},
 				{ label: 'Contribute', slug: 'contribute' },

@@ -31,6 +31,10 @@ type releaseResponse struct {
 	CreatedAt     time.Time  `json:"created_at"`
 }
 
+type listReleasesResponse struct {
+	Releases []releaseResponse `json:"releases"`
+}
+
 func toReleaseResponse(r release.Release) releaseResponse {
 	return releaseResponse{
 		ID:            string(r.ID),
@@ -144,5 +148,36 @@ func revokeReleaseHandler(releases release.Repository, applications application.
 		}
 
 		writeJSON(w, http.StatusOK, toReleaseResponse(rel))
+	}
+}
+
+// listReleasesHandler returns all Releases (active and revoked) for
+// an Application in the caller's Project, per specs/domain/release.md's
+// Auditability section. Intentionally unpaginated at current expected
+// scale (.rules/architecture.md's avoid-premature-abstraction guidance).
+func listReleasesHandler(releases release.Repository, applications application.Repository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		projectID, ok := ProjectIDFromContext(r.Context())
+		if !ok {
+			WriteError(w, CodeInternalError, "missing project scope")
+			return
+		}
+
+		applicationID := application.ID(r.PathValue("applicationID"))
+		rels, err := release.ListAll(r.Context(), releases, applications, projectID, applicationID)
+		if errors.Is(err, release.ErrNotFound) {
+			WriteError(w, CodeNotFound, "application not found")
+			return
+		}
+		if err != nil {
+			WriteError(w, CodeInternalError, "internal error")
+			return
+		}
+
+		resp := listReleasesResponse{Releases: make([]releaseResponse, 0, len(rels))}
+		for _, rel := range rels {
+			resp.Releases = append(resp.Releases, toReleaseResponse(rel))
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }

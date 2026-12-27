@@ -2,6 +2,10 @@
 .github
 .claude
 *.md
-docs/
+docs/*
+!docs/embed.go
+!docs/public
+docs/public/*
+!docs/public/openapi.yaml
 specs/
 .rules/

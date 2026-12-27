@@ -91,6 +91,11 @@ type Repository interface {
 	// (specs/domain/update-policy.md).
 	ListByApplication(ctx context.Context, applicationID application.ID) ([]Release, error)
 
+	// ListAllByApplication returns all Releases (active and revoked)
+	// for applicationID, ordered by version descending, for audit and
+	// admin listing (specs/domain/release.md's Auditability).
+	ListAllByApplication(ctx context.Context, applicationID application.ID) ([]Release, error)
+
 	// Revoke marks the Release identified by (applicationID, releaseID)
 	// as revoked. Revoking an already-revoked Release is idempotent
 	// and preserves its original RevokedAt timestamp. Returns

@@ -93,6 +93,33 @@ func (r *ReleaseRepository) ListByApplication(ctx context.Context, applicationID
 	return releases, nil
 }
 
+func (r *ReleaseRepository) ListAllByApplication(ctx context.Context, applicationID application.ID) ([]release.Release, error) {
+	const query = `
+		SELECT id, application_id, major, minor, patch, build_number, policy, revoked_at, created_at
+		FROM releases
+		WHERE application_id = $1
+		ORDER BY major DESC, minor DESC, patch DESC, build_number DESC`
+
+	rows, err := r.db.QueryContext(ctx, query, applicationID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list all releases: %w", err)
+	}
+	defer rows.Close()
+
+	var releases []release.Release
+	for rows.Next() {
+		rel, err := scanRelease(rows)
+		if err != nil {
+			return nil, fmt.Errorf("postgres: list all releases: %w", err)
+		}
+		releases = append(releases, rel)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: list all releases: %w", err)
+	}
+	return releases, nil
+}
+
 func (r *ReleaseRepository) Revoke(ctx context.Context, applicationID application.ID, releaseID release.ID) (release.Release, error) {
 	// COALESCE preserves the original revocation time if the Release was
 	// already revoked, making repeated calls idempotent.

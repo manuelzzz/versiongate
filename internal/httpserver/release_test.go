@@ -65,6 +65,16 @@ func (f *fakeReleaseRepository) ListByApplication(_ context.Context, application
 	return releases, nil
 }
 
+func (f *fakeReleaseRepository) ListAllByApplication(_ context.Context, applicationID application.ID) ([]release.Release, error) {
+	var releases []release.Release
+	for _, r := range f.byKey {
+		if r.ApplicationID == applicationID {
+			releases = append(releases, r)
+		}
+	}
+	return releases, nil
+}
+
 func (f *fakeReleaseRepository) Revoke(_ context.Context, applicationID application.ID, releaseID release.ID) (release.Release, error) {
 	for key, r := range f.byKey {
 		if r.ApplicationID == applicationID && r.ID == releaseID {
@@ -356,6 +366,95 @@ func TestRevokeRelease(t *testing.T) {
 		// Cross-project token
 		req2 := newAuthedRequest(t, tokens, project.ID("project-b"), http.MethodPost,
 			"/applications/"+string(a.ID)+"/releases/"+string(rel.ID)+"/revoke", nil)
+		rec2 := httptest.NewRecorder()
+		srv.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusNotFound {
+			t.Fatalf("cross-project status = %d, want 404", rec2.Code)
+		}
+	})
+}
+
+func TestListReleases(t *testing.T) {
+	tokens := newFakeTokenRepository()
+	apps := newFakeApplicationRepository()
+	releases := newFakeReleaseRepository()
+	srv := New(Dependencies{Tokens: tokens, Applications: apps, Releases: releases})
+
+	a, err := application.Create(context.Background(), apps, project.ID("project-a"), "acme-ios", "Acme iOS", application.PlatformIOS)
+	if err != nil {
+		t.Fatalf("setup application.Create() failed: %v", err)
+	}
+
+	t.Run("requires a valid Project token", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/applications/"+string(a.ID)+"/releases", nil)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+	})
+
+	t.Run("returns empty array when Application has no Releases", func(t *testing.T) {
+		req := newAuthedRequest(t, tokens, project.ID("project-a"), http.MethodGet, "/applications/"+string(a.ID)+"/releases", nil)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		var got listReleasesResponse
+		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if got.Releases == nil || len(got.Releases) != 0 {
+			t.Fatalf("got = %+v, want non-nil empty slice", got.Releases)
+		}
+	})
+
+	t.Run("returns both active and revoked Releases with revoked_at visible", func(t *testing.T) {
+		if _, err := releases.Create(context.Background(), a.ID, version.Version{Major: 1, Minor: 0, Patch: 0}, 1, release.PolicyOptional); err != nil {
+			t.Fatalf("setup Create(v1) failed: %v", err)
+		}
+		r2, err := releases.Create(context.Background(), a.ID, version.Version{Major: 1, Minor: 1, Patch: 0}, 2, release.PolicyRequired)
+		if err != nil {
+			t.Fatalf("setup Create(v2) failed: %v", err)
+		}
+		if _, err := releases.Revoke(context.Background(), a.ID, r2.ID); err != nil {
+			t.Fatalf("setup Revoke(r2) failed: %v", err)
+		}
+
+		req := newAuthedRequest(t, tokens, project.ID("project-a"), http.MethodGet, "/applications/"+string(a.ID)+"/releases", nil)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		var got listReleasesResponse
+		if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if len(got.Releases) != 2 {
+			t.Fatalf("len(releases) = %d, want 2", len(got.Releases))
+		}
+		var sawRevoked bool
+		for _, r := range got.Releases {
+			if r.ID == string(r2.ID) && r.RevokedAt != nil {
+				sawRevoked = true
+			}
+		}
+		if !sawRevoked {
+			t.Fatalf("expected revoked release %s with revoked_at in %+v", r2.ID, got.Releases)
+		}
+	})
+
+	t.Run("unknown or cross-project Application returns 404", func(t *testing.T) {
+		req1 := newAuthedRequest(t, tokens, project.ID("project-a"), http.MethodGet, "/applications/missing/releases", nil)
+		rec1 := httptest.NewRecorder()
+		srv.ServeHTTP(rec1, req1)
+		if rec1.Code != http.StatusNotFound {
+			t.Fatalf("unknown app status = %d, want 404", rec1.Code)
+		}
+
+		req2 := newAuthedRequest(t, tokens, project.ID("project-b"), http.MethodGet, "/applications/"+string(a.ID)+"/releases", nil)
 		rec2 := httptest.NewRecorder()
 		srv.ServeHTTP(rec2, req2)
 		if rec2.Code != http.StatusNotFound {

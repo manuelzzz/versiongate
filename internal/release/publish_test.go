@@ -92,6 +92,16 @@ func (f *fakeReleaseRepository) ListByApplication(_ context.Context, application
 	return releases, nil
 }
 
+func (f *fakeReleaseRepository) ListAllByApplication(_ context.Context, applicationID application.ID) ([]Release, error) {
+	var releases []Release
+	for _, r := range f.byKey {
+		if r.ApplicationID == applicationID {
+			releases = append(releases, r)
+		}
+	}
+	return releases, nil
+}
+
 func (f *fakeReleaseRepository) Revoke(_ context.Context, applicationID application.ID, releaseID ID) (Release, error) {
 	for key, r := range f.byKey {
 		if r.ApplicationID == applicationID && r.ID == releaseID {
@@ -134,6 +144,16 @@ func (f *fakeApplicationRepository) Get(_ context.Context, projectID project.ID,
 		return application.Application{}, application.ErrNotFound
 	}
 	return a, nil
+}
+
+func (f *fakeApplicationRepository) ListByProject(_ context.Context, projectID project.ID) ([]application.Application, error) {
+	var apps []application.Application
+	for _, a := range f.byID {
+		if a.ProjectID == projectID {
+			apps = append(apps, a)
+		}
+	}
+	return apps, nil
 }
 
 func (f *fakeApplicationRepository) Deactivate(context.Context, project.ID, application.ID) (application.Application, error) {

@@ -115,6 +115,8 @@ Full docs: <https://manuelzzz.github.io/versiongate/> (source under
 
 - [Installation](https://manuelzzz.github.io/versiongate/installation/)
   — Docker-based install, and how to uninstall.
+- [Reverse proxy (TLS & rate limiting)](https://manuelzzz.github.io/versiongate/reverse-proxy/)
+  — production nginx setup for TLS and `/update-check` rate limiting.
 - [CLI bootstrap](https://manuelzzz.github.io/versiongate/bootstrap/) —
   creating the first Project and API Token with the CLI.
 - [Managing the database schema](https://manuelzzz.github.io/versiongate/migrations/)
@@ -123,6 +125,13 @@ Full docs: <https://manuelzzz.github.io/versiongate/> (source under
   — publishing a Release from CI/CD.
 - [Update Check](https://manuelzzz.github.io/versiongate/update-check/)
   — integrating the update-check endpoint in a mobile client.
+- [OpenAPI Reference](https://manuelzzz.github.io/versiongate/api-reference/)
+  — interactive HTTP API reference
+  ([`docs/public/openapi.yaml`](docs/public/openapi.yaml)).
+- [Swagger UI](https://manuelzzz.github.io/versiongate/swagger/) —
+  Swagger UI documentation (also served directly at `GET /swagger` on
+  any running VersionGate instance, e.g.
+  <https://versiongate.onrender.com/swagger>).
 - [Mobile Examples](examples/) — runnable [Flutter](examples/flutter/)
   and [React Native (TypeScript)](examples/react-native/) apps handling
   `continue`, `optional`, and `required`.
