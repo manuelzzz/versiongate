@@ -3,9 +3,10 @@
 Self-contained mobile client examples demonstrating how to consume VersionGate's unauthenticated [`GET /update-check`](../docs/src/content/docs/update-check.md) endpoint and handle all three update actions (`continue`, `optional`, `required`):
 
 - [Flutter (Dart)](./flutter/) — minimal Flutter app using `package:http`
+- [iOS (Swift)](./swift/) — SwiftUI app using `URLSession`
 - [React Native (TypeScript / Expo)](./react-native/) — minimal Expo app using `fetch`
 
-## Local setup (shared for both examples)
+## Local setup (shared for all examples)
 
 Start VersionGate and PostgreSQL, apply migrations, and bootstrap an initial Project and API Token:
 
