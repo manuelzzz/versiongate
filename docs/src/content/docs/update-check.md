@@ -88,7 +88,7 @@ outcome.
 
 ## Mobile integration examples
 
-Full, runnable example apps for Flutter and React Native (TypeScript) are
+Example apps for Flutter, React Native (TypeScript) and [native iOS (Swift)](https://github.com/manuelzzz/versiongate/tree/main/examples/swift) are
 available under
 [`examples/`](https://github.com/manuelzzz/versiongate/tree/main/examples).
 
